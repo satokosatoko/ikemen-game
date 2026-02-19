@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>夜のカフェ ～レンとの夜～</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #0d0d1a;
+  color: #f0e6d3;
+  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 20px 0 40px;
+}
+
+#app {
+  width: 100%;
+  max-width: 480px;
+  padding: 0 16px;
+}
+
+#header {
+  text-align: center;
+  padding: 20px 0 10px;
+  font-size: 13px;
+  color: #a09080;
+  letter-spacing: 2px;
+}
+
+#status-bar {
+  background: #1a1a2e;
+  border: 1px solid #3a3a5c;
+  border-radius: 8px;
+  padding: 10px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#status-bar span {
+  font-size: 12px;
+  color: #a09080;
+  white-space: nowrap;
+}
+
+#affection-bar-wrap {
+  flex: 1;
+  background: #2a2a3e;
+  border-radius: 4px;
+  height: 8px;
+  overflow: hidden;
+}
+
+#affection-bar {
+  height: 100%;
+  background: linear-gradient(to right, #c06080, #e090b0);
+  border-radius: 4px;
+  transition: width 0.6s ease;
+  width: 0%;
+}
+
+#affection-num {
+  font-size: 12px;
+  color: #e090b0;
+  white-space: nowrap;
+  min-width: 36px;
+  text-align: right;
+}
+
+#scene-box {
+  background: #12121f;
+  border: 1px solid #2a2a4a;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+#scene-image {
+  width: 100%;
+  height: 180px;
+  background: linear-gradient(160deg, #0a0a18 0%, #1a1030 50%, #0d0820 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 60px;
+  position: relative;
+  overflow: hidden;
+}
+
+#scene-image::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 60px;
+  background: linear-gradient(to bottom, transparent, #12121f);
+}
+
+#character-name {
+  padding: 10px 16px 4px;
+  font-size: 13px;
+  color: #c8a882;
+  letter-spacing: 1px;
+  min-height: 28px;
+}
+
+#text-box {
+  padding: 4px 16px 16px;
+  font-size: 15px;
+  line-height: 1.8;
+  min-height: 100px;
+  color: #f0e6d3;
+}
+
+#choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.choice-btn {
+  background: #1a1a30;
+  border: 1px solid #4a4a70;
+  border-radius: 8px;
+  color: #d0c4b0;
+  font-size: 14px;
+  font-family: inherit;
+  padding: 14px 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+  line-height: 1.5;
+}
+
+.choice-btn:hover, .choice-btn:active {
+  background: #2a2a50;
+  border-color: #c06080;
+  color: #fff;
+}
+
+#next-btn {
+  display: none;
+  width: 100%;
+  background: #1e1e38;
+  border: 1px solid #4a4a70;
+  border-radius: 8px;
+  color: #a09080;
+  font-size: 14px;
+  font-family: inherit;
+  padding: 12px;
+  cursor: pointer;
+  margin-bottom: 16px;
+  transition: background 0.2s;
+}
+
+#next-btn:hover { background: #2a2a48; }
+
+#restart-btn {
+  display: none;
+  width: 100%;
+  background: #2a1a1a;
+  border: 1px solid #703030;
+  border-radius: 8px;
+  color: #c08080;
+  font-size: 13px;
+  font-family: inherit;
+  padding: 12px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+#restart-btn:hover { background: #3a2020; }
+
+#ending-title {
+  display: none;
+  text-align: center;
+  padding: 16px 0 8px;
+  font-size: 18px;
+  color: #e8c090;
+  letter-spacing: 3px;
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">夜のカフェ ～レンとの夜～</div>
+
+  <div id="status-bar">
+    <span>好感度</span>
+    <div id="affection-bar-wrap">
+      <div id="affection-bar"></div>
+    </div>
+    <div id="affection-num">0</div>
+  </div>
+
+  <div id="scene-box">
+    <div id="scene-image">☕</div>
+    <div id="character-name"></div>
+    <div id="text-box"></div>
+  </div>
+
+  <div id="choices"></div>
+  <button id="next-btn">▼ 続ける</button>
+  <div id="ending-title"></div>
+  <button id="restart-btn">最初からやり直す</button>
+</div>
+
+<script>
+// ===== ゲームデータ =====
+var affection = 0;
+var currentScene = 0;
+var typing = false;
+var typeTimer = null;
+
+var scenes = [
+  // Scene 0: 導入
+  {
+    image: '☕',
+    name: '',
+    lines: [
+      { speaker: '', text: '閉店間際の夜のカフェ。\nあなたは最後の客として席に座っている。' },
+      { speaker: 'レン', text: '「……雨、ひどいですね。タクシー、なかなか来なさそうです」' },
+      { speaker: '', text: '静かな声で話しかけてきたのは、この店の店長――レン。\n切れ長の目が、窓の外の雨を見ている。' },
+      { speaker: 'レン', text: '「もう少しいてもらっても、構いませんよ」' }
+    ],
+    next: 1
+  },
+  // Scene 1: 選択肢
+  {
+    image: '🌧',
+    name: '',
+    lines: [
+      { speaker: '', text: 'レンがカップに温かいコーヒーを注ぎ足してくれた。\n指先が少し触れた、気がした。' }
+    ],
+    choices: [
+      { text: '「ありがとうございます。……一人でお店、大変じゃないですか？」', delta: 20, next: 2 },
+      { text: '（黙って微笑みを返す）', delta: 10, next: 3 },
+      { text: '「早く雨、止まないかな……」（窓の外を見る）', delta: 0, next: 4 }
+    ]
+  },
+  // Scene 2A: 会話ルート
+  {
+    image: '🕯',
+    name: '',
+    lines: [
+      { speaker: 'レン', text: '「大変、ですか……」\n少し考えるように、目を伏せた。' },
+      { speaker: 'レン', text: '「でも嫌いじゃないです。閉店後のこの静けさが。\n……あなたみたいな人と、話せることも」' },
+      { speaker: '', text: 'そう言って、初めて柔らかく微笑んだ。' }
+    ],
+    next: 5
+  },
+  // Scene 2B: 笑顔ルート
+  {
+    image: '🕯',
+    name: '',
+    lines: [
+      { speaker: 'レン', text: '「……そういう表情、好きです」' },
+      { speaker: '', text: '唐突な言葉に、心臓が跳ねた。\nレンはすぐ「すみません、職業病で」と目を逸らした。' },
+      { speaker: '', text: 'でもその耳が、少しだけ赤かった。' }
+    ],
+    next: 5
+  },
+  // Scene 2C: よそよそしいルート
+  {
+    image: '🌧',
+    name: '',
+    lines: [
+      { speaker: 'レン', text: '「……そうですね」' },
+      { speaker: '', text: '短い返答。\n静寂が戻ってきた。' },
+      { speaker: '', text: 'レンは何も言わず、カウンターに戻っていった。' }
+    ],
+    next: 5
+  },
+  // Scene 5: クライマックス（好感度で分岐）
+  {
+    image: '🌙',
+    name: '',
+    lines: null, // 動的生成
+    isClimax: true
+  }
+];
+
+// ===== ユーティリティ =====
+function updateStatus() {
+  var pct = affection;
+  document.getElementById('affection-bar').style.width = pct + '%';
+  document.getElementById('affection-num').textContent = pct;
+}
+
+function setImage(emoji) {
+  document.getElementById('scene-image').textContent = emoji;
+}
+
+function typeLine(text, onDone) {
+  var box = document.getElementById('text-box');
+  box.textContent = '';
+  typing = true;
+  var i = 0;
+  clearInterval(typeTimer);
+  typeTimer = setInterval(function() {
+    if (i < text.length) {
+      box.textContent += text[i];
+      i++;
+    } else {
+      clearInterval(typeTimer);
+      typing = false;
+      if (onDone) onDone();
+    }
+  }, 30);
+}
+
+// ===== シーン描画 =====
+var lineIndex = 0;
+var currentLines = [];
+var pendingNext = null;
+var pendingChoices = null;
+
+function showScene(sceneIdx) {
+  currentScene = sceneIdx;
+  var scene = scenes[sceneIdx];
+
+  document.getElementById('choices').innerHTML = '';
+  document.getElementById('next-btn').style.display = 'none';
+  document.getElementById('restart-btn').style.display = 'none';
+  document.getElementById('ending-title').style.display = 'none';
+
+  setImage(scene.image);
+
+  if (scene.isClimax) {
+    runClimax();
+    return;
+  }
+
+  currentLines = scene.lines.slice();
+  lineIndex = 0;
+  pendingNext = scene.next || null;
+  pendingChoices = scene.choices || null;
+
+  showNextLine();
+}
+
+function showNextLine() {
+  if (lineIndex >= currentLines.length) {
+    // 全セリフ終わり
+    if (pendingChoices) {
+      showChoices(pendingChoices);
+    } else if (pendingNext !== null) {
+      document.getElementById('character-name').textContent = '';
+      document.getElementById('next-btn').style.display = 'block';
+      document.getElementById('next-btn').onclick = function() {
+        document.getElementById('next-btn').style.display = 'none';
+        showScene(pendingNext);
+      };
+    }
+    return;
+  }
+
+  var line = currentLines[lineIndex];
+  lineIndex++;
+
+  document.getElementById('character-name').textContent = line.speaker || '';
+
+  typeLine(line.text, function() {
+    if (lineIndex < currentLines.length || pendingChoices) {
+      document.getElementById('next-btn').style.display = 'block';
+      document.getElementById('next-btn').onclick = function() {
+        document.getElementById('next-btn').style.display = 'none';
+        showNextLine();
+      };
+    } else if (pendingNext !== null) {
+      document.getElementById('next-btn').style.display = 'block';
+      document.getElementById('next-btn').onclick = function() {
+        document.getElementById('next-btn').style.display = 'none';
+        showNextLine();
+      };
+    }
+  });
+}
+
+function showChoices(choices) {
+  document.getElementById('next-btn').style.display = 'none';
+  document.getElementById('character-name').textContent = '';
+  document.getElementById('text-box').textContent = '― どう答える？';
+
+  var div = document.getElementById('choices');
+  div.innerHTML = '';
+  choices.forEach(function(c) {
+    var btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = c.text;
+    btn.onclick = function() {
+      affection = Math.min(100, Math.max(0, affection + c.delta));
+      updateStatus();
+      div.innerHTML = '';
+      showScene(c.next);
+    };
+    div.appendChild(btn);
+  });
+}
+
+// ===== クライマックス（好感度分岐）=====
+function runClimax() {
+  if (affection >= 20) {
+    // ハッピーエンドルート
+    var lines = [
+      { speaker: '', text: 'やがて雨が上がった。\n窓の外、濡れたアスファルトに街灯が揺れている。' },
+      { speaker: 'レン', text: '「……もう少しだけ、いてもらえますか」' },
+      { speaker: '', text: '低い声。珍しく、迷うような間があった。' },
+      { speaker: 'レン', text: '「今夜みたいな夜は、一人だと静かすぎる」' }
+    ];
+    currentLines = lines;
+    lineIndex = 0;
+    pendingChoices = null;
+    pendingNext = null;
+
+    showNextLine();
+
+    // 最後のセリフ後にエンディング表示
+    var origShowNextLine = showNextLine;
+    var checkEnd = setInterval(function() {
+      if (!typing && lineIndex >= currentLines.length && pendingChoices === null) {
+        clearInterval(checkEnd);
+        showHappyEnding();
+      }
+    }, 200);
+  } else {
+    // ノーマルエンドルート
+    var lines = [
+      { speaker: '', text: 'やがて雨が上がった。' },
+      { speaker: 'レン', text: '「タクシー、呼びましょうか」' },
+      { speaker: '', text: '事務的な口調。\n今夜の会話は、ただの店員と客のものだったのかもしれない。' }
+    ];
+    currentLines = lines;
+    lineIndex = 0;
+    pendingChoices = null;
+    pendingNext = null;
+
+    showNextLine();
+
+    var checkEnd2 = setInterval(function() {
+      if (!typing && lineIndex >= currentLines.length) {
+        clearInterval(checkEnd2);
+        showNormalEnding();
+      }
+    }, 200);
+  }
+}
+
+function showHappyEnding() {
+  document.getElementById('next-btn').style.display = 'none';
+  document.getElementById('character-name').textContent = '';
+  document.getElementById('text-box').textContent = 'あなたは席に戻った。\n二人分の珈琲の香りが、静かな夜に溶けていった。';
+
+  var title = document.getElementById('ending-title');
+  title.style.display = 'block';
+  title.textContent = '＊ ENDING A ＊  「雨上がりの残り香」';
+
+  document.getElementById('restart-btn').style.display = 'block';
+}
+
+function showNormalEnding() {
+  document.getElementById('next-btn').style.display = 'none';
+  document.getElementById('character-name').textContent = '';
+  document.getElementById('text-box').textContent = 'あなたは店を出た。\n振り返っても、レンはもうカウンターを向いていた。';
+
+  var title = document.getElementById('ending-title');
+  title.style.display = 'block';
+  title.textContent = '＊ ENDING B ＊  「遠い夜の珈琲」';
+
+  document.getElementById('restart-btn').style.display = 'block';
+}
+
+// ===== リスタート =====
+document.getElementById('restart-btn').onclick = function() {
+  affection = 0;
+  updateStatus();
+  showScene(0);
+};
+
+// ===== 画面タップで文字送り =====
+document.getElementById('scene-box').addEventListener('click', function() {
+  if (typing) {
+    clearInterval(typeTimer);
+    typing = false;
+    // 残りテキストを即表示
+    var line = currentLines[lineIndex - 1];
+    if (line) document.getElementById('text-box').textContent = line.text;
+
+    // 次ボタン表示
+    if (lineIndex < currentLines.length || pendingChoices) {
+      document.getElementById('next-btn').style.display = 'block';
+      document.getElementById('next-btn').onclick = function() {
+        document.getElementById('next-btn').style.display = 'none';
+        showNextLine();
+      };
+    }
+  }
+});
+
+// ===== 起動 =====
+updateStatus();
+showScene(0);
+</script>
+</body>
+</html>
